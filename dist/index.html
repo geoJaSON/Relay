@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <title>Relay · Home outage planner</title>
+  <meta name="description" content="Plan home backup power for an outage. Choose devices, batteries, solar panels and generators to estimate runtime, recharges and power gaps.">
+  <link rel="icon" href="brand.svg">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="chart.css">
+</head>
+<body>
+  <header class="site-head" id="top">
+    <div class="wrap topbar">
+      <a class="brand" href="./" aria-label="Relay planner"><img src="brand.svg" alt="" width="36" height="38">Relay</a>
+      <nav aria-label="Main">
+        <button type="button" data-action="planner" class="selected"><i data-i="layout-dashboard"></i>Planner</button>
+        <button type="button" data-action="library"><i data-i="folder-open"></i>Saved plans</button>
+      </nav>
+      <div class="top-right">
+        <button type="button" class="plain help" data-action="help" aria-label="How it works"><i data-i="circle-help"></i><span>How it works</span></button>
+        <button type="button" class="btn primary save" data-action="save"><i data-i="save"></i>Save plan</button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <section class="titlebar">
+      <h1 id="heading">Outage planner</h1>
+      <div class="options">
+        <label for="days">Outage duration</label>
+        <div class="selector duration"><i data-i="calendar-days"></i><select id="days" aria-label="Outage duration"></select><i data-i="chevron-down"></i></div>
+        <button type="button" data-action="settings" aria-label="Settings" class="btn outline settings"><i data-i="sliders-horizontal"></i>Settings</button>
+      </div>
+    </section>
+    <section aria-label="Simulation overview" id="overview"></section>
+    <div id="alert"></div>
+    <div class="panels">
+      <section class="card devices">
+        <div class="section-head">
+          <h2>Devices <span id="deviceCount" class="count"></span></h2>
+          <button type="button" data-action="addDevice" class="btn tint"><i data-i="plus"></i>Add device</button>
+        </div>
+        <div id="devices"></div>
+      </section>
+      <section class="card sources">
+        <div class="section-head">
+          <h2>Power sources <span id="sourceCount" class="count"></span></h2>
+          <button type="button" data-action="addSource" class="btn tint"><i data-i="plus"></i>Add source</button>
+        </div>
+        <div id="sources"></div>
+        <div id="solarSettings"></div>
+      </section>
+    </div>
+    <section class="card timeline" id="timeline" aria-label="Power timeline">
+      <div class="section-head">
+        <h2 tabindex="-1" id="timelineTitle">Power timeline</h2>
+        <div class="exports"><button class="btn outline" type="button" data-action="download"><i data-i="download"></i>Offline copy</button><button type="button" data-action="print" class="btn outline"><i data-i="printer"></i>Print plan</button></div>
+      </div>
+      <div id="timeIntro"></div>
+      <div id="graph"></div>
+      <div id="stats"></div>
+      <div id="guidance"></div>
+      <div id="refills"></div>
+      <div id="events"></div>
+    </section>
+    <footer>
+      <span>Planning estimates only. Check your equipment ratings and test your setup.</span>
+      <div><button type="button" class="link" data-action="help">How it works</button><button type="button" class="link" data-action="reset">Reset planner</button></div>
+    </footer>
+  </main>
+  <dialog id="modal" aria-labelledby="modaltitle"></dialog>
+  <div id="popover" hidden></div>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <script src="icons.js"></script>
+  <script src="simulation.js"></script>
+  <script src="advice.js"></script>
+  <script src="chart.js"></script>
+  <script src="presets.js"></script>
+  <script src="sun.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
