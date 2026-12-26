@@ -43,18 +43,31 @@
       : windows(device.start, hours, start, duration);
   }
 
+  const powerBankWh = bank => number(bank.mah) * number(bank.volts) / 1000;
+  // A USB-C supply has to negotiate the device's minimum port rating even
+  // when its actual draw is much lower.
+  const fitsPort = (d, watts) => d.item.usb && watts >= Math.max(d.watts, number(d.item.usbMin));
+
   // Energy totals can hide a device that is too powerful to run. Spread over a
   // day, an 800 W pump averages 33 W. Compare full running watts with the
   // largest single source, since one device can't draw from two at once.
   function findBlocked(devices, batteries, generators) {
-    const unitW = Math.max(0, ...(batteries.length ? batteries : generators).map(s => s.watts));
+    const stations = batteries.length ? batteries.filter(b => !b.bank) : generators;
+    const unitW = Math.max(0, ...stations.map(s => s.watts));
+    const portW = Math.max(0, ...batteries.filter(b => b.bank).map(b => b.watts));
     const blocked = [];
-    if (unitW) for (const d of devices) {
-      if (d.watts <= unitW) continue;
+    if (unitW || portW) for (const d of devices) {
+      if (d.watts <= unitW || fitsPort(d, portW)) continue;
       const able = generators.filter(g => g.watts >= d.watts);
       const powered = d.runs.every(([a, b]) =>
         able.some(g => g.runs.some(r => r[0] <= a + TOL && r[1] >= b - TOL)));
-      if (!powered) blocked.push({item: d.item, watts: d.watts, unitW, reason: able.length ? 'generator' : 'size'});
+      if (!powered) {
+        const usbOnly = portW && !stations.length;
+        const reason = usbOnly && !d.item.usb ? 'connector'
+          : usbOnly && d.item.usbMin > portW ? 'pd'
+          : able.length ? 'generator' : 'size';
+        blocked.push({item: d.item, watts: d.watts, unitW: usbOnly ? portW : unitW, reason});
+      }
     }
     return blocked;
   }
@@ -100,11 +113,14 @@
     let dailyWh = 0, demandWh = 0;
     let capacityWh = 0, initialWh = 0, outputW = 0, solarInputW = 0, acInputW = 0, standbyW = 0;
     let solarW = 0, pluggedW = 0, generatorW = 0, generatorHours = 0;
-    const batteries = [], generators = [];
+    const generators = [], excludedBanks = [];
+    let batteries = [];
 
     for (const s of (plan.sources || []).filter(active)) {
       const watts = number(s.watts), surge = s.surge ? Math.max(watts, number(s.surge)) : 0;
-      if (s.type === 'battery' && number(s.wh) > 0) {
+      if (s.type === 'powerbank' && powerBankWh(s) > 0) {
+        batteries.push({watts, surge: watts, bank: s});
+      } else if (s.type === 'battery' && number(s.wh) > 0) {
         capacityWh += +s.wh;
         initialWh += s.wh * Math.min(100, number(s.charge, 100)) / 100;
         outputW += watts;
@@ -131,8 +147,26 @@
       return {item, watts, qty: number(item.qty, 1), hours: Math.min(24, number(item.hours, 24)),
         surge: Math.max(watts, number(item.surge)), runs: runTimes(plan, item)};
     }).filter(d => d.watts * d.qty * d.hours > 0);
-    const blocked = findBlocked(requested, batteries, generators);
-    const devices = requested.filter(d => !blocked.some(b => b.item === d.item));
+    let blocked = findBlocked(requested, batteries, generators);
+    let devices = requested.filter(d => !blocked.some(b => b.item === d.item));
+    // The model pools storage. Keep a USB-only bank out of that pool if
+    // sharing it would extend the runtime of an incompatible load.
+    batteries = batteries.filter(({bank, watts}) => {
+      if (!bank || devices.every(d => fitsPort(d, watts))) return true;
+      excludedBanks.push(bank);
+      return false;
+    });
+    for (const {bank, watts} of batteries) {
+      if (!bank) continue;
+      const wh = powerBankWh(bank);
+      capacityWh += wh;
+      initialWh += wh * Math.min(100, number(bank.charge, 100)) / 100;
+      outputW += watts;
+    }
+    if (excludedBanks.length) {
+      blocked = findBlocked(requested, batteries, generators);
+      devices = requested.filter(d => !blocked.some(b => b.item === d.item));
+    }
     for (const d of devices) {
       const spread = d.item.start == null || d.hours === 24;
       const watts = d.watts * d.qty * (spread ? d.hours / 24 : 1);
@@ -388,10 +422,11 @@
       overloadHours: rounded(overloadHours), maxDeficitW: rounded(maxDeficitW),
       extraWh: overloadHours > TOL ? null : rounded(extraWh),
       refills: !capacityWh || overloadHours > TOL ? null : refills, gaps, recharges, points,
-      blocked, ...peaks, daylight: [sunrise, sunset]
+      blocked, excludedBanks, ...peaks, daylight: [sunrise, sunset]
     };
   }
 
   globalThis.simulate = simulate;
+  globalThis.powerBankWh = powerBankWh;
   globalThis.runTimes = runTimes;
 })();

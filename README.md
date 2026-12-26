@@ -12,6 +12,16 @@ Select View timeline to inspect the hourly pattern. Hover, tap, or use the keybo
 
 Save plan keeps a snapshot in local browser storage. Opening a saved plan replaces the current draft, with a brief undo option. Storage is specific to the browser, and availability for local HTML files can vary. Use Offline copy to make a self-contained file that includes the current scenario, including inactive equipment. Keep this file on a device that will be accessible during an outage. It omits the rest of the saved library. A portable copy does not update the online version.
 
+## Test a Starlink Mini with a power bank
+
+Choose **Add source → Power banks → Starlink Mini test → Open test plan**. This replaces the draft with a one-day plan containing just the Mini and a fully charged UGREEN Nexode 130W. Save your current draft first if you want to keep it.
+
+Use the [UGREEN's USB-C1 port](https://us.ugreen.com/products/ugreen-nexode-power-bank-20000mah-130w) and the Mini USB-C to barrel jack cable. [Starlink requires 100 W USB PD at 20 V / 5 A](https://starlink.com/us/support/article/fba85643-e7fa-4b55-21e5-021422d5701e) on a single port. USB-C2 is limited to 30 W. Disconnect other loads for this test.
+
+The bank stores 72 Wh. At the example's 85% efficiency, 61.2 Wh reaches the Mini. At an average draw of 30 W that gives about **2 hours 2 minutes**. Choose 20, 30 or 40 W to explore [Starlink's typical range](https://starlink.com/support/article/a7fe6525-5356-a837-48e6-33df176cdbc5), or enter a measured average. Time the run until shutoff and enter the elapsed minutes under **Compare your run**. Save the plan to keep the comparison.
+
+For other models, choose a preset or **Custom power source** under **Power banks**. Check that `mAh × nominal cell voltage ÷ 1,000` matches the Wh printed on the bank. Use the USB-C PD rating for one port. Relay checks watts only, so verify the port's voltage, current and cable separately.
+
 ## Development
 
 The hosted app uses plain HTML, CSS and JavaScript from `dist`. Serve this directory with any static web server. With Python installed you can run the following from the project folder.
@@ -29,11 +39,18 @@ node build-offline.cjs
 
 Deploy the entire `dist` directory for a site. A single copy of the generated `dist/offline.html` is enough for offline use. Treat HTML exports like apps and open files from trusted sources only.
 
+## Deploy to Vercel
+
+Import the Git repository in [Vercel](https://vercel.com/new), keep **Root Directory** at the repository root (`./`), and select **Deploy**. Leave the build settings at their defaults. No environment variables are required.
+
+The configuration in [`vercel.json`](vercel.json) selects the **Other** framework preset, skips dependency installation, runs `node build-offline.cjs` to refresh the offline copy, and publishes only `dist`.
+
 ## What the calculations mean
 
 - The simulation starts at the selected clock hour. Day numbers advance at midnight. Runtime is elapsed time to the first unmet load. A plus sign means the outage window ended before demand went unmet. Downtime adds up intervals with any unmet load. Demand covered is the fraction of requested energy served.
 - Each load uses running watts times quantity times daily hours. A scheduled load repeats every day. Spread evenly distributes its energy across 24 hours for a cycling or intermittent appliance. Peak load is the highest total of full running watts for everything that may be on at the same time.
 - One device can't draw from two batteries at once. If its running watts exceed the largest active battery, it is marked as unable to run and left out of the results. The exception is a device whose every run falls within the hours of a generator that can carry it. Without a battery, the largest generator sets the limit.
+- Power banks add stored energy and one USB-C port's output, with no AC standby draw or charging input. The model pools batteries, so a bank is excluded if any otherwise runnable load cannot use its port. To test a bank on its own, switch off the other sources and any unrelated loads. Relay assumes USB-C compatibility for the laptop, phone charger and tablet charger presets. Check the device details to change this.
 - Relay warns when devices that may overlap need more than the combined output, and when starting watts exceed the surge ratings. It assumes one motor starts at a time, and skips the starting check if any source has no surge rating.
 - Batteries form a common pool of energy. Initial energy is rated Wh times starting charge. Maximum discharge and charge power are the summed limits, with separate charge limits for solar and for generators. Losses apply at discharge. The example uses 85% efficiency. Standby draw is taken from the battery for as long as the plan has devices to run, and stops while the battery is empty. There is no separate allowance for battery aging, temperature, tapering or charge losses.
 - The solar estimate is array watts times peak sun hours times 0.8 per day, with a half-sine production curve from sunrise to sunset. Without a city, daylight runs from 6 AM to 6 PM. A cloudy day makes a quarter of the normal amount. City values are long-term averages for fixed panels that face south and tilt at the local latitude, so flat or shaded panels make less. This is a scenario, not a weather forecast.
@@ -59,5 +76,6 @@ Use measurements and your equipment documentation to replace example wattages. O
 - [CDC food safety after a power outage](https://www.cdc.gov/food-safety/foods/keep-food-safe-after-emergency.html)
 - [FDA tips for medical devices](https://www.fda.gov/medical-devices/emergency-situations-medical-devices/fda-offers-tips-about-medical-devices-and-natural-disasters)
 - [Starlink power consumption](https://starlink.com/support/article/18836c7e-2d97-6153-fe67-c18427bd0558)
+- [Anker Prime A1336 port ratings](https://service.anker.com/eu/product-description/a085g00000BdlzHAAR) and [72 Wh capacity](https://blog.wirelessmoves.com/2024/12/review-anker-prime-power-bank-72wh.html)
 
 Inter and Lucide license details and the sun data source are included in `dist/credits.txt`. Illustration prompts and paths are listed in `ARTWORK.md`.

@@ -34,7 +34,8 @@
     // Another battery draws standby power too, so allow for one like those in
     // the plan. A first battery has to carry every load. Assume it charges like
     // most do, in about five hours from solar or three from a generator.
-    const units = base.sources.filter(s => active(s) && s.type === 'battery' && s.wh > 0).length;
+    const units = base.sources.filter(s => active(s) && (s.type === 'battery' && s.wh > 0 ||
+      s.type === 'powerbank' && !result.excludedBanks.includes(s))).length;
     const watts = units ? (result.overloadHours ? tens(result.maxDeficitW) : 0) : tens(result.peakW);
     const battery = wh => ({type: 'battery', wh, watts, charge: 100, ...(units
       ? {input: 0, acInput: 0, standby: result.standbyW / units}

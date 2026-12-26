@@ -2,8 +2,12 @@
 const {readFileSync:read,writeFileSync:write}=require('node:fs');
 const path=require('node:path');
 const dir=path.join(__dirname,'dist');
-const content=file=>read(path.join(dir,file),'utf8');
-const uri=(file,type)=>'data:'+type+';base64,'+read(path.join(dir,file)).toString('base64');
+// Keep Windows checkouts and the hosted build byte-identical, including the inline SVG.
+const content=file=>read(path.join(dir,file),'utf8').replaceAll('\r\n','\n');
+const uri=(file,type)=>{
+  const bytes=type==='image/svg+xml'?Buffer.from(content(file)):read(path.join(dir,file));
+  return 'data:'+type+';base64,'+bytes.toString('base64')
+};
 let html=content('index.html')
   .replaceAll('brand.svg',uri('brand.svg','image/svg+xml'))
   .replace(/<link rel="stylesheet" href="(.*?)">/g,(_,file)=>'<style>'+content(file)+'</style>')

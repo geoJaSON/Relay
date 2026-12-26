@@ -1,1 +1,3 @@
 /test
+/.vercel/
+.env*.local
